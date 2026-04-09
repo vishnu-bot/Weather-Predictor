@@ -1,0 +1,4 @@
+Model,R² Score,MAE (°C),RMSE (°C),MSE,Inference Time (ms),Training Time (s)
+Classical (Full),0.958,1.118,1.503,2.258,5.0,10
+Pure Quantum (PCA),0.6107,3.244,4.576,20.938,75.0,150
+Hybrid Quantum (Residual),0.9638,1.109,1.395,1.946,75.0,180

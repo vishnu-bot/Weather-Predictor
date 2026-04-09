@@ -1,0 +1,4 @@
+Model,Time Complexity (Training),Space Complexity,Scalability,Hardware Requirements,Production Ready
+Classical (Full),O(n·m·d),O(m·d),Excellent,CPU/GPU,Yes
+Pure Quantum (PCA),O(n·2^q·d),O(2^q),Limited,QPU/Simulator,No
+Hybrid Quantum (Residual),O(n·2^q·d),O(2^q + m),Limited,QPU/Simulator,No
