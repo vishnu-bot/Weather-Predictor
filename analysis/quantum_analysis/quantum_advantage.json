@@ -1,0 +1,17 @@
+{
+  "performance": {
+    "r2_improvement": -0.16362173898382726,
+    "mae_improvement": -1.4724991297708063,
+    "quantum_wins": false
+  },
+  "efficiency": {
+    "training_time_ratio": 12.516969275474548,
+    "inference_time_ratio": 0.0
+  },
+  "scalability": {
+    "quantum_features": 8,
+    "classical_features": 154,
+    "feature_reduction": 0.948051948051948
+  },
+  "quantum_advantage_score": 0.3406776763791717
+}

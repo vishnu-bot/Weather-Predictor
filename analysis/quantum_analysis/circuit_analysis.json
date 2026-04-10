@@ -1,0 +1,112 @@
+{
+  "Pure Quantum": {
+    "circuit_depth": {
+      "total_gates": 80,
+      "gate_counts": {
+        "RY": 32,
+        "RZ": 24,
+        "CNOT": 24,
+        "Hadamard": 0
+      },
+      "circuit_depth": 3,
+      "two_qubit_gates": 24,
+      "single_qubit_gates": 56
+    },
+    "gradient_analysis": {
+      "mean_gradient": 0.8245746412314474,
+      "std_gradient": 0.6339176683509227,
+      "variance": 0.40185161024747035,
+      "barren_plateau_indicator": "False",
+      "gradient_distribution": "[0.66930719 0.64550408 0.7975704  0.87737743 0.10415244 0.11020854\n 0.52173224 0.04542759 0.3154463  0.60695481 1.45185206 0.55934493\n 0.24164009 0.7164413  1.11438059 1.71631912 0.8807588  1.98653593\n 2.51331127 0.61722772]"
+    },
+    "parameter_count": 81
+  },
+  "Hybrid Quantum": {
+    "circuit_depth": {
+      "total_gates": 80,
+      "gate_counts": {
+        "RY": 32,
+        "RZ": 24,
+        "CNOT": 24,
+        "Hadamard": 0
+      },
+      "circuit_depth": 3,
+      "two_qubit_gates": 24,
+      "single_qubit_gates": 56
+    },
+    "gradient_analysis": {
+      "mean_gradient": 0.6206946643510102,
+      "std_gradient": 0.4661532056400488,
+      "variance": 0.21729881112849364,
+      "barren_plateau_indicator": "False",
+      "gradient_distribution": "[1.49186717 0.17084336 1.0345278  0.16002988 0.28408419 0.94897763\n 0.03060146 0.10762968 0.11378334 1.06521983 0.24937648 0.64272732\n 0.03433541 0.05836621 1.16807288 0.92409742 0.98689136 0.98704842\n 0.95751588 0.99789757]"
+    },
+    "parameter_count": 1161
+  },
+  "Variational (HW)": {
+    "circuit_depth": {
+      "total_gates": 80,
+      "gate_counts": {
+        "RY": 32,
+        "RZ": 24,
+        "CNOT": 24,
+        "Hadamard": 0
+      },
+      "circuit_depth": 3,
+      "two_qubit_gates": 24,
+      "single_qubit_gates": 56
+    },
+    "gradient_analysis": {
+      "mean_gradient": 0.8586853826232254,
+      "std_gradient": 0.4889348144417175,
+      "variance": 0.2390572527731567,
+      "barren_plateau_indicator": "False",
+      "gradient_distribution": "[1.01468731 0.41531492 0.50289552 1.51610336 0.27376054 0.77062167\n 0.93672976 0.39037314 0.55692321 1.39034821 1.39480903 0.63431283\n 1.10567297 0.60601018 0.671277   1.72179126 0.83512604 0.09658992\n 0.45104021 1.88932058]"
+    },
+    "parameter_count": 209
+  },
+  "QAOA-Inspired": {
+    "circuit_depth": {
+      "total_gates": 80,
+      "gate_counts": {
+        "RY": 32,
+        "RZ": 24,
+        "CNOT": 24,
+        "Hadamard": 0
+      },
+      "circuit_depth": 3,
+      "two_qubit_gates": 24,
+      "single_qubit_gates": 56
+    },
+    "gradient_analysis": {
+      "mean_gradient": 0.8228339651011629,
+      "std_gradient": 0.7405191894040957,
+      "variance": 0.548368669875699,
+      "barren_plateau_indicator": "False",
+      "gradient_distribution": "[1.76219233 1.27160553 0.84208249 0.13530324 0.44601312 1.82671133\n 0.14557607 2.02766528 0.03176769 0.05100688 0.11358564 0.00242011\n 0.85177626 0.63864405 0.98488491 1.79093639 0.0438523  0.24883469\n 2.23101401 1.01080698]"
+    },
+    "parameter_count": 313
+  },
+  "Data Re-uploading": {
+    "circuit_depth": {
+      "total_gates": 80,
+      "gate_counts": {
+        "RY": 32,
+        "RZ": 24,
+        "CNOT": 24,
+        "Hadamard": 0
+      },
+      "circuit_depth": 3,
+      "two_qubit_gates": 24,
+      "single_qubit_gates": 56
+    },
+    "gradient_analysis": {
+      "mean_gradient": 1.4571391724981368,
+      "std_gradient": 1.085483486139304,
+      "variance": 1.1782743986811366,
+      "barren_plateau_indicator": "False",
+      "gradient_distribution": "[3.17882816 1.3952539  1.48938384 0.94845885 2.93706862 1.9085861\n 2.47391407 2.49409143 1.31590468 0.08648568 1.71955715 0.64915446\n 0.16371934 0.19780275 0.249386   0.95820546 3.8310132  0.06098092\n 2.11198543 0.97300342]"
+    },
+    "parameter_count": 81
+  }
+}
