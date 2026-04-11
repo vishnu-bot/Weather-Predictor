@@ -1,0 +1,4 @@
+Model,Parameters,Inference_Time_ms,Time_per_sample_ms
+Classical (Full),2000,1.4512062072753906,0.014512062072753906
+Pure Quantum (PCA),81,292.82922744750977,2.9282922744750977
+Hybrid Quantum (Residual),1161,279.4991970062256,2.794991970062256

@@ -1,0 +1,4 @@
+Pair,t_stat,p_value,Significant
+Classical (Full) vs Pure Quantum (PCA),-7.309115080850743,7.014012909245793e-11,Yes
+Classical (Full) vs Hybrid Quantum (Residual),0.11068948088443654,0.9120866760932753,No
+Pure Quantum (PCA) vs Hybrid Quantum (Residual),6.771867059662582,9.145542168360662e-10,Yes
