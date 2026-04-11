@@ -41,4 +41,7 @@ def clean_data(df):
     # Drop rows with NaN values
     df = df.dropna()
     
+    if len(df) > 1000:
+        df = df.tail(1000)
+        
     return df
