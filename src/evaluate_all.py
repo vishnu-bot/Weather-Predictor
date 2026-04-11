@@ -25,7 +25,7 @@ from preprocessing import get_preprocessor
 from classical.classical_model import ClassicalLSTM
 from quantum.quantum_model import PureQLSTMModel, HybridQLSTMModel, build_sequences
 
-LOOKBACK = 30
+LOOKBACK = 12
 
 def print_metrics(model_name: str, y_true: np.ndarray, y_pred: np.ndarray):
     r2   = r2_score(y_true, y_pred)

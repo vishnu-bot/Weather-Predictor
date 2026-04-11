@@ -42,7 +42,7 @@ PALETTE = {
     'Hybrid QLSTM-Classical': '#4CAF50',
 }
 MODEL_ORDER = list(PALETTE.keys())
-LOOKBACK = 30
+LOOKBACK = 12
 
 
 # ── Shared Prediction Helper ──────────────────────────────────────────────────

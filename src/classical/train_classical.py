@@ -19,7 +19,7 @@ from data_loader import load_data, clean_data, TARGET_COLUMN
 from preprocessing import get_preprocessor
 from classical.classical_model import ClassicalLSTM, build_sequences
 
-LOOKBACK = 30   # days of history per sequence
+LOOKBACK = 12   # months of history per sequence
 
 def train_classical_lstm():
     print("=" * 60)

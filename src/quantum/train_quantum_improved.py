@@ -18,7 +18,7 @@ from data_loader import load_data, clean_data, TARGET_COLUMN
 from preprocessing import get_preprocessor
 from quantum.quantum_model import HybridQLSTMModel, build_sequences
 
-LOOKBACK = 30   # days of history per sequence
+LOOKBACK = 12   # months of history per sequence
 
 def train_hybrid_qlstm():
     print("=" * 60)
