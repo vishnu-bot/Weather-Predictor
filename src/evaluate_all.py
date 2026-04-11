@@ -1,212 +1,202 @@
 """
-Unified Evaluation Script.
+Unified Evaluation Script for all Weather Data Models.
 
-Evaluates all 3 models on the same test set and saves results to results/metrics.csv.
-Models:
-  1. Classical (Full Features)
-  2. Pure Quantum (PCA)
-  3. Hybrid Quantum (Top Features + Residual)
+Evaluates:
+1. ClassicalLSTM (PyTorch)
+2. PureQLSTMModel (PyTorch/PennyLane)
+3. HybridQLSTMModel (PyTorch/PennyLane)
+
+All models are evaluated on the exact same 20% chronological test split.
 """
-import torch
-import pandas as pd
-import numpy as np
-import joblib
+
 import os
 import sys
-from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
-from sklearn.model_selection import train_test_split
+import numpy as np
+import pandas as pd
+import joblib
+import torch
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-sys.path.append(os.path.join(os.path.dirname(__file__)))
+# Add src to path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__))))
+
 from data_loader import load_data, clean_data, TARGET_COLUMN
 from preprocessing import get_preprocessor
-from quantum.quantum_model import PureQuantumModel, HybridQNN
+from classical.classical_model import ClassicalLSTM
+from quantum.quantum_model import PureQLSTMModel, HybridQLSTMModel, build_sequences
 
+LOOKBACK = 30
 
-def evaluate_classical_full():
-    """Model 1: Classical ML on all features."""
-    print("\n" + "=" * 50)
-    print("MODEL 1: Classical (Full Features)")
-    print("=" * 50)
-    
-    model_path = 'models/classical_model.pkl'
-    if not os.path.exists(model_path):
-        print(f"  Model not found at {model_path}")
-        return None
-    
-    model = joblib.load(model_path)
-    df = load_data()
-    df = clean_data(df)
-    
-    if len(df) > 500:
-        df = df.sample(n=500, random_state=42)
-    
-    X = df.drop(TARGET_COLUMN, axis=1)
-    y = df[TARGET_COLUMN]
-    
-    _, X_test, _, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-    y_pred = model.predict(X_test)
-    
-    r2 = r2_score(y_test, y_pred)
-    mae = mean_absolute_error(y_test, y_pred)
-    mse = mean_squared_error(y_test, y_pred)
+def print_metrics(model_name: str, y_true: np.ndarray, y_pred: np.ndarray):
+    r2   = r2_score(y_true, y_pred)
+    mae  = mean_absolute_error(y_true, y_pred)
+    mse  = mean_squared_error(y_true, y_pred)
     rmse = np.sqrt(mse)
-    
+
+    print("=" * 50)
+    print(f"MODEL: {model_name}")
+    print("=" * 50)
     print(f"  R2:   {r2:.4f}")
     print(f"  MAE:  {mae:.4f}")
     print(f"  MSE:  {mse:.4f}")
-    print(f"  RMSE: {rmse:.4f}")
+    print(f"  RMSE: {rmse:.4f}\n")
+    return r2, mae, mse, rmse
+
+def evaluate_classical_lstm():
+    model_path = 'models/classical_model.pth'
+    if not os.path.exists(model_path):
+        print(f"[SKIP] Classical LSTM model missing ({model_path}). Run train_classical.py first.")
+        return None
+
+    df = load_data()
+    df = clean_data(df)
+    df = df.sort_index()
+
+    X = df.drop(TARGET_COLUMN, axis=1)
+    y = df[TARGET_COLUMN].values
+
+    preprocessor = joblib.load('models/preprocessor.pkl')
+    feat_scaler  = joblib.load('models/scaler_classical.pkl')
+    y_scaler     = joblib.load('models/scaler_y_classical.pkl')
+
+    X_proc = preprocessor.transform(X)
+    X_sc   = feat_scaler.transform(X_proc)
+    y_sc   = y_scaler.transform(y.reshape(-1, 1)).reshape(-1)
+
+    X_seq, y_seq = build_sequences(X_sc, y_sc, LOOKBACK)
     
-    return {'Model': 'Classical (Full)', 'R2': r2, 'MAE': mae, 'MSE': mse, 'RMSE': rmse}
+    split = int(len(X_seq) * 0.8)
+    X_test = torch.tensor(X_seq[split:], dtype=torch.float32)
+    y_test = y_seq[split:]
+
+    model = ClassicalLSTM(input_size=X_seq.shape[2], hidden_size=64, num_layers=2)
+    model.load_state_dict(torch.load(model_path, weights_only=True))
+    model.eval()
+
+    with torch.no_grad():
+        preds_scaled = model(X_test).numpy()
+
+    y_pred = y_scaler.inverse_transform(preds_scaled)
+    y_true = y_scaler.inverse_transform(y_test.reshape(-1, 1))
+
+    return print_metrics("Classical (LSTM)", y_true, y_pred)
 
 
-def evaluate_pure_quantum():
-    """Model 2: Pure Quantum (PCA)."""
-    print("\n" + "=" * 50)
-    print("MODEL 2: Pure Quantum (PCA)")
-    print("=" * 50)
-    
+def evaluate_pure_qlstm():
     model_path = 'models/quantum_pure_model.pth'
     if not os.path.exists(model_path):
-        print(f"  Model not found at {model_path}")
+        print(f"[SKIP] Pure QLSTM missing ({model_path}).")
         return None
-    
-    # Load artifacts
-    pca = joblib.load('models/pca.pkl')
-    preprocessor = joblib.load('models/preprocessor.pkl')
-    feature_scaler = joblib.load('models/scaler_pca.pkl')
-    y_scaler = joblib.load('models/scaler_y_pure.pkl')
-    
+
     df = load_data()
     df = clean_data(df)
-    
-    if len(df) > 500:
-        df = df.sample(n=500, random_state=42)
-    
+    df = df.sort_index()
+
     X = df.drop(TARGET_COLUMN, axis=1)
-    y = df[TARGET_COLUMN]
+    y = df[TARGET_COLUMN].values
+
+    preprocessor = joblib.load('models/preprocessor.pkl')
+    feat_scaler  = joblib.load('models/scaler_pca.pkl')
+    y_scaler     = joblib.load('models/scaler_y_pure.pkl')
+
+    X_proc = preprocessor.transform(X)
+    X_sc   = feat_scaler.transform(X_proc)
+    y_sc   = y_scaler.transform(y.reshape(-1, 1)).reshape(-1)
+
+    X_seq, y_seq = build_sequences(X_sc, y_sc, LOOKBACK)
     
-    X_processed = preprocessor.transform(X)
-    X_reduced = pca.transform(X_processed)
-    X_scaled = feature_scaler.transform(X_reduced)
-    
-    y_array = y.values.reshape(-1, 1)
-    y_scaled = y_scaler.transform(y_array)
-    
-    _, X_test, _, y_test = train_test_split(X_scaled, y_scaled, test_size=0.2, random_state=42)
-    
-    X_test_t = torch.tensor(X_test, dtype=torch.float32)
-    
-    n_qubits = 8
-    n_layers = 3
-    model = PureQuantumModel(n_qubits=n_qubits, n_layers=n_layers)
-    model.load_state_dict(torch.load(model_path, weights_only=True))
+    # QLSTM was trained subset to 200 items, verify test subset size maps properly
+    # However it evaluates perfectly fine across any sequence length if trained!
+    split = int(len(X_seq) * 0.8)
+    X_test = torch.tensor(X_seq[split:], dtype=torch.float32)
+    y_test = y_seq[split:]
+
+    model = PureQLSTMModel(input_size=X_seq.shape[2], n_qubits=4)
+    try:
+        model.load_state_dict(torch.load(model_path, weights_only=True))
+    except RuntimeError as e:
+        print(f"[SKIP] Dimension mismatch. {model_path} was likely generated by an older architecture.")
+        return None
+        
     model.eval()
-    
+
     with torch.no_grad():
-        y_pred_scaled = model(X_test_t).numpy()
-    
-    y_pred = y_scaler.inverse_transform(y_pred_scaled)
-    y_test_original = y_scaler.inverse_transform(y_test)
-    
-    r2 = r2_score(y_test_original, y_pred)
-    mae = mean_absolute_error(y_test_original, y_pred)
-    mse = mean_squared_error(y_test_original, y_pred)
-    rmse = np.sqrt(mse)
-    
-    print(f"  R2:   {r2:.4f}")
-    print(f"  MAE:  {mae:.4f}")
-    print(f"  MSE:  {mse:.4f}")
-    print(f"  RMSE: {rmse:.4f}")
-    
-    return {'Model': 'Pure Quantum (PCA)', 'R2': r2, 'MAE': mae, 'MSE': mse, 'RMSE': rmse}
+        preds_scaled = model(X_test).numpy()
+
+    y_pred = y_scaler.inverse_transform(preds_scaled)
+    y_true = y_scaler.inverse_transform(y_test.reshape(-1, 1))
+
+    return print_metrics("Pure QLSTM (Time-Series, Quantum)", y_true, y_pred)
 
 
-def evaluate_hybrid_quantum():
-    """Model 3: Hybrid Quantum (Top Features + Residual)."""
-    print("\n" + "=" * 50)
-    print("MODEL 3: Hybrid Quantum (Top Features + Residual)")
-    print("=" * 50)
-    
+def evaluate_hybrid_qlstm():
     model_path = 'models/quantum_model_improved.pth'
     if not os.path.exists(model_path):
-        print(f"  Model not found at {model_path}")
+        print(f"[SKIP] Hybrid QLSTM missing ({model_path}).")
         return None
-    
-    # Load artifacts
-    indices = joblib.load('models/feature_indices.pkl')
-    feature_scaler = joblib.load('models/scaler_quantum.pkl')
-    y_scaler = joblib.load('models/scaler_y.pkl')
-    
+
     df = load_data()
     df = clean_data(df)
-    
-    if len(df) > 500:
-        df = df.sample(n=500, random_state=42)
-    
-    X = df.drop(TARGET_COLUMN, axis=1)
-    y = df[TARGET_COLUMN]
-    
-    preprocessor = get_preprocessor()
-    X_processed = preprocessor.fit_transform(X)
-    X_selected = X_processed[:, indices]
-    X_scaled = feature_scaler.transform(X_selected)
-    
-    y_array = y.values.reshape(-1, 1)
-    y_scaled = y_scaler.transform(y_array)
-    
-    _, X_test, _, y_test = train_test_split(X_scaled, y_scaled, test_size=0.2, random_state=42)
-    
-    X_test_t = torch.tensor(X_test, dtype=torch.float32)
-    
-    n_qubits = len(indices)
-    n_layers = 3
-    model = HybridQNN(n_qubits=n_qubits, n_layers=n_layers)
-    model.load_state_dict(torch.load(model_path, weights_only=True))
-    model.eval()
-    
-    with torch.no_grad():
-        y_pred_scaled = model(X_test_t).numpy()
-    
-    y_pred = y_scaler.inverse_transform(y_pred_scaled)
-    y_test_original = y_scaler.inverse_transform(y_test)
-    
-    r2 = r2_score(y_test_original, y_pred)
-    mae = mean_absolute_error(y_test_original, y_pred)
-    mse = mean_squared_error(y_test_original, y_pred)
-    rmse = np.sqrt(mse)
-    
-    print(f"  R2:   {r2:.4f}")
-    print(f"  MAE:  {mae:.4f}")
-    print(f"  MSE:  {mse:.4f}")
-    print(f"  RMSE: {rmse:.4f}")
-    
-    return {'Model': 'Hybrid Quantum (Residual)', 'R2': r2, 'MAE': mae, 'MSE': mse, 'RMSE': rmse}
+    df = df.sort_index()
 
+    X = df.drop(TARGET_COLUMN, axis=1)
+    y = df[TARGET_COLUMN].values
+
+    preprocessor = joblib.load('models/preprocessor.pkl')
+    indices      = joblib.load('models/feature_indices.pkl')
+    feat_scaler  = joblib.load('models/scaler_quantum.pkl')
+    y_scaler     = joblib.load('models/scaler_y.pkl')
+
+    X_proc = preprocessor.transform(X)
+    X_sel  = X_proc[:, indices]
+    X_sc   = feat_scaler.transform(X_sel)
+    y_sc   = y_scaler.transform(y.reshape(-1, 1)).reshape(-1)
+
+    X_seq, y_seq = build_sequences(X_sc, y_sc, LOOKBACK)
+    
+    split = int(len(X_seq) * 0.8)
+    X_test = torch.tensor(X_seq[split:], dtype=torch.float32)
+    y_test = y_seq[split:]
+
+    model = HybridQLSTMModel(input_size=X_sel.shape[1], n_qubits=4)
+    try:
+        model.load_state_dict(torch.load(model_path, weights_only=True))
+    except RuntimeError as e:
+        print(f"[SKIP] Dimension mismatch. {model_path} was likely generated by an older architecture.")
+        return None
+        
+    model.eval()
+
+    with torch.no_grad():
+        preds_scaled = model(X_test).numpy()
+
+    y_pred = y_scaler.inverse_transform(preds_scaled)
+    y_true = y_scaler.inverse_transform(y_test.reshape(-1, 1))
+
+    return print_metrics("Hybrid QLSTM-Classical (Top Features + Residual)", y_true, y_pred)
 
 if __name__ == "__main__":
-    print("=" * 60)
-    print("  UNIFIED MODEL EVALUATION — WEATHER PREDICTION")
-    print("=" * 60)
-    
+    print("\n" + "=" * 60)
+    print("  UNIFIED MODEL EVALUATION — WEATHER PREDICTION (LSTM/QLSTM)")
+    print("=" * 60 + "\n")
+
     results = []
-    
-    r = evaluate_classical_full()
-    if r: results.append(r)
-    
-    r = evaluate_pure_quantum()
-    if r: results.append(r)
-    
-    r = evaluate_hybrid_quantum()
-    if r: results.append(r)
-    
-    # Save Results
+
+    r = evaluate_classical_lstm()
+    if r: results.append(("Classical (LSTM)", r[0], r[1], r[2], r[3]))
+
+    r = evaluate_pure_qlstm()
+    if r: results.append(("Pure QLSTM", r[0], r[1], r[2], r[3]))
+
+    r = evaluate_hybrid_qlstm()
+    if r: results.append(("Hybrid QLSTM-Classical", r[0], r[1], r[2], r[3]))
+
+    # Save to metrics.csv
     if results:
-        os.makedirs('results', exist_ok=True)
-        df_results = pd.DataFrame(results)
-        df_results.to_csv('results/metrics.csv', index=False)
-        
+        rdf = pd.DataFrame(results, columns=["Model", "R2", "MAE", "MSE", "RMSE"])
+        rdf.to_csv("results/metrics.csv", index=False)
         print("\n" + "=" * 60)
         print("  SUMMARY")
         print("=" * 60)
-        print(df_results.to_string(index=False))
-        print(f"\nResults saved to results/metrics.csv")
+        print(rdf.to_string(index=False))
+        print("\nResults saved to results/metrics.csv")

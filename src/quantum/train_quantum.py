@@ -1,152 +1,146 @@
 """
-Model 2: Pure Quantum Neural Network.
-
-Uses PCA to reduce all weather features to 8 components, then feeds them 
-through a quantum circuit with a single linear output layer.
-NO classical skip/residual connection — purely quantum-driven prediction.
-Uses 500-row subsample for training.
+Pure Quantum LSTM (QLSTM) Training Script.
+Predicts BASEL_temp_mean using lookback sequence data and Variational Quantum Circuits.
 """
+
+import os
+import sys
+import numpy as np
+import pandas as pd
+import joblib
 import torch
 import torch.nn as nn
 import torch.optim as optim
-import numpy as np
-import pandas as pd
-from sklearn.model_selection import train_test_split
-from sklearn.decomposition import PCA
-from sklearn.preprocessing import MinMaxScaler, StandardScaler
-from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
-import joblib
-import os
-import time
-import sys
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from data_loader import load_data, clean_data, TARGET_COLUMN
 from preprocessing import get_preprocessor
-from quantum_model import PureQuantumModel
+from quantum.quantum_model import PureQLSTMModel, build_sequences
 
+LOOKBACK = 30   # days of history per sequence
 
-def train_pure_quantum():
+def train_pure_qlstm():
     print("=" * 60)
-    print("  MODEL 2: Pure Quantum Neural Network (PCA)")
+    print("  MODEL 2: Pure QLSTM Neural Network (Time-Series, Quantum)")
     print("=" * 60)
-    
+
     # 1. Load Data
     df = load_data()
     df = clean_data(df)
+    df = df.sort_index()
+
+    print(f"Data shape: X={df.shape}, y={df.shape[0]}")
     
-    # Subsample to 500 rows
-    if len(df) > 500:
-        print(f"Subsampling from {len(df)} to 500 rows...")
-        df = df.sample(n=500, random_state=42)
-    
+    # 2. Features/Target
     X = df.drop(TARGET_COLUMN, axis=1)
-    y = df[TARGET_COLUMN]
-    
-    print(f"Data shape: X={X.shape}, y={y.shape}")
-    print(f"Target: {TARGET_COLUMN}")
-    
-    # 2. Preprocess
+    y = df[TARGET_COLUMN].values
+
+    # 3. Preprocess
     print("Preprocessing data...")
     preprocessor = get_preprocessor()
     X_processed = preprocessor.fit_transform(X)
-    
-    # 3. PCA Reduction
-    n_qubits = 8
-    pca = PCA(n_components=n_qubits)
-    X_reduced = pca.fit_transform(X_processed)
-    print(f"PCA variance explained: {pca.explained_variance_ratio_.sum():.4f}")
-    
-    # 4. Scale features to [-pi, pi] for Angle Embedding
-    feature_scaler = MinMaxScaler(feature_range=(-np.pi, np.pi))
-    X_scaled = feature_scaler.fit_transform(X_reduced)
-    
-    # 5. Scale Target
-    y_array = y.values.reshape(-1, 1)
-    y_scaler = StandardScaler()
-    y_scaled = y_scaler.fit_transform(y_array)
-    
-    # 6. Save artifacts
-    os.makedirs('models', exist_ok=True)
-    joblib.dump(preprocessor, 'models/preprocessor.pkl')
-    joblib.dump(pca, 'models/pca.pkl')
-    joblib.dump(feature_scaler, 'models/scaler_pca.pkl')
-    joblib.dump(y_scaler, 'models/scaler_y_pure.pkl')
-    
-    # 7. Split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X_scaled, y_scaled, test_size=0.2, random_state=42
-    )
-    
+
+    # 4. Standard Scaling (0-1)
+    from sklearn.preprocessing import MinMaxScaler
+    feat_scaler = MinMaxScaler()
+    X_scaled = feat_scaler.fit_transform(X_processed)
+
+    y_scaler = MinMaxScaler()
+    y_scaled = y_scaler.fit_transform(y.reshape(-1, 1))
+
+    # 5. Build Sequences
+    X_seq, y_seq = build_sequences(X_scaled, y_scaled, LOOKBACK)
+    print(f"Sequence shape: X={X_seq.shape}, y={y_seq.shape}")
+
+    # =========================================================================
+    # QUANTUM BOTTLENECK: QLSTMs are extraordinarily slow to simulate locally.
+    # We restrict the dataset significantly to allow training to complete.
+    MAX_SAMPLES = 5000
+    if len(X_seq) > MAX_SAMPLES:
+        print(f"Subsampling to {MAX_SAMPLES} sequences to manage quantum simulation times...")
+        X_seq = X_seq[-MAX_SAMPLES:]
+        y_seq = y_seq[-MAX_SAMPLES:]
+
+    # 6. Chronological 80/20 split
+    split = int(len(X_seq) * 0.8)
+    X_train, X_test = X_seq[:split], X_seq[split:]
+    y_train, y_test = y_seq[:split], y_seq[split:]
+
+    # 7. Convert to Tensors
     X_train_t = torch.tensor(X_train, dtype=torch.float32)
     y_train_t = torch.tensor(y_train, dtype=torch.float32)
-    X_test_t = torch.tensor(X_test, dtype=torch.float32)
-    y_test_t = torch.tensor(y_test, dtype=torch.float32)
-    
-    # 8. Initialize Model
-    n_layers = 3
-    model = PureQuantumModel(n_qubits=n_qubits, n_layers=n_layers)
-    
+    X_test_t  = torch.tensor(X_test, dtype=torch.float32)
+    y_test_t  = torch.tensor(y_test, dtype=torch.float32)
+
+    # 8. Save artifacts
+    os.makedirs('models', exist_ok=True)
+    joblib.dump(feat_scaler, 'models/scaler_pca.pkl')     # Keep name backward compatible
+    joblib.dump(y_scaler, 'models/scaler_y_pure.pkl')
+
+    # 9. Model
+    input_size = X_train.shape[2]
+    model = PureQLSTMModel(input_size=input_size, n_qubits=4)
+    total_params = sum(p.numel() for p in model.parameters())
+    print(f"PureQLSTMModel (4 Qubits) — input_size={input_size}, params={total_params:,}")
+
     criterion = nn.MSELoss()
-    optimizer = optim.Adam(model.parameters(), lr=0.01)
-    scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min', patience=5, factor=0.5)
-    
-    # 9. Training Loop
-    epochs = 100
-    batch_size = 32
-    n_samples = X_train_t.shape[0]
-    
-    print(f"Training for {epochs} epochs...")
-    start_time = time.time()
-    
+    optimizer = optim.Adam(model.parameters(), lr=1e-3)
+
+    # 10. Training Loop
+    epochs     = 50  
+    batch_size = 64
+    n_samples  = X_train_t.shape[0]
+
+    print(f"Training for {epochs} epochs | batch={batch_size} | n_train={n_samples}...")
     model.train()
+    import time
+    start_time = time.time()
+
     for epoch in range(epochs):
-        permutation = torch.randperm(n_samples)
-        epoch_loss = 0
+        perm = torch.randperm(n_samples)
+        epoch_loss = 0.0
         
         for i in range(0, n_samples, batch_size):
-            idx = permutation[i:i+batch_size]
-            batch_x, batch_y = X_train_t[idx], y_train_t[idx]
-            
+            idx = perm[i:i+batch_size]
+            bx, by = X_train_t[idx], y_train_t[idx]
+
             optimizer.zero_grad()
-            outputs = model(batch_x)
-            loss = criterion(outputs, batch_y)
+            out  = model(bx)
+            loss = criterion(out, by)
             loss.backward()
             optimizer.step()
-            epoch_loss += loss.item()
-        
-        avg_loss = epoch_loss / (n_samples / batch_size)
-        print(f"Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f}")
-        scheduler.step(epoch_loss)
-    
-    training_time = time.time() - start_time
-    print(f"Training Time: {training_time:.2f}s")
-    
-    # 10. Evaluation
+            epoch_loss += loss.item() * bx.size(0)
+            
+        epoch_loss /= n_samples
+        print(f"  Epoch {(epoch+1):3d}/{epochs} | Loss: {epoch_loss:.4f} | LR: {optimizer.param_groups[0]['lr']:.5f}")
+
+    print(f"Training Time: {time.time() - start_time:.2f}s")
+
+    # 11. Evaluate
     model.eval()
     with torch.no_grad():
-        y_pred_scaled = model(X_test_t).numpy()
-    
-    y_pred = y_scaler.inverse_transform(y_pred_scaled)
-    y_test_original = y_scaler.inverse_transform(y_test_t.numpy())
-    
-    r2 = r2_score(y_test_original, y_pred)
-    mae = mean_absolute_error(y_test_original, y_pred)
-    mse = mean_squared_error(y_test_original, y_pred)
+        test_preds = model(X_test_t).numpy()
+
+    y_pred = y_scaler.inverse_transform(test_preds)
+    y_test_original = y_scaler.inverse_transform(y_test)
+
+    r2   = r2_score(y_test_original, y_pred)
+    mae  = mean_absolute_error(y_test_original, y_pred)
+    mse  = mean_squared_error(y_test_original, y_pred)
     rmse = np.sqrt(mse)
-    
-    print(f"\nPure Quantum Model Performance:")
+
+    print(f"\nPure QLSTM Model Performance:")
     print(f"  R2 Score: {r2:.4f}")
     print(f"  MAE:      {mae:.4f}")
     print(f"  MSE:      {mse:.4f}")
     print(f"  RMSE:     {rmse:.4f}")
-    
-    # 11. Save Model
+
+    # 12. Save
     torch.save(model.state_dict(), 'models/quantum_pure_model.pth')
     print("Model saved to models/quantum_pure_model.pth")
-    
+
     return r2, mae, mse
 
-
 if __name__ == "__main__":
-    train_pure_quantum()
+    train_pure_qlstm()
