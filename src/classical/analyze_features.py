@@ -6,7 +6,6 @@ predict Basel's mean temperature using the trained Classical model.
 """
 import joblib
 import pandas as pd
-import numpy as np
 import sys
 import os
 

@@ -7,7 +7,6 @@ for a given set of weather parameters from other cities.
 import torch
 import joblib
 import pandas as pd
-import numpy as np
 import sys
 import os
 

@@ -6,7 +6,6 @@ for given weather parameters from other cities.
 """
 import joblib
 import pandas as pd
-import numpy as np
 import sys
 import os
 

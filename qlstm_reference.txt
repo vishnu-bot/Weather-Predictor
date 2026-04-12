@@ -1,0 +1,44 @@
+Quantum LSTM (QLSTM) Reference Formulas and Circuit Diagram
+===========================================================
+
+1. Mathematical Formulas (The QLSTM Cell)
+-----------------------------------------
+In the QLSTM, classical dense layers are replaced by Variational Quantum Circuits (VQCs).
+
+Data preparation (squashing to quantum rotation angles [-pi, pi]):
+v_t = tanh( W_concat * [x_t, h_{t-1}] + b_concat ) * pi
+
+Quantum Gate Operations:
+Let VQC_theta(v_t) be the expectation values returned by the parameterized circuits:
+
+f_t = sigmoid( VQC_forget(v_t) )      (Forget Gate)
+i_t = sigmoid( VQC_input(v_t) )       (Input Gate)
+g_t = tanh( VQC_update(v_t) )         (Update/Cell Gate)
+o_t = sigmoid( VQC_output(v_t) )      (Output Gate)
+
+Classical Cell State and Hidden State Updates:
+c_t = (f_t ⊙ c_{t-1}) + (i_t ⊙ g_t)
+h_t = o_t ⊙ tanh(c_t)
+
+(Note: ⊙ represents element-wise multiplication or Hadamard product)
+
+
+2. Quantum Circuit Diagram (Per Gate)
+-------------------------------------
+Each of the four VQCs (forget, input, update, output) follows an identical 4-qubit circuit structure:
+
+         ┌──────────────────┐  ┌─────────────────────┐  ┌─────────┐
+|q_0⟩ ───┤ AngleEmbedding(v)├──┤ StronglyEntangling ├──┤  ⟨Z_0⟩  ├─ Output 0
+         │                  │  │     Layers(w)       │  │         │
+|q_1⟩ ───┤ AngleEmbedding(v)├──┤ StronglyEntangling ├──┤  ⟨Z_1⟩  ├─ Output 1
+         │                  │  │     Layers(w)       │  │         │
+|q_2⟩ ───┤ AngleEmbedding(v)├──┤ StronglyEntangling ├──┤  ⟨Z_2⟩  ├─ Output 2
+         │                  │  │     Layers(w)       │  │         │
+|q_3⟩ ───┤ AngleEmbedding(v)├──┤ StronglyEntangling ├──┤  ⟨Z_3⟩  ├─ Output 3
+         └──────────────────┘  └─────────────────────┘  └─────────┘
+
+Circuit Breakdown (Gate-Level):
+- Data Embedding: Uses Rx(v_i) per qubit to map classical continuous data onto the Bloch sphere.
+- Strongly Entangling Rotation: General U3 unitary rotations per qubit, parameterized by weights 'w'.
+- CNOT Cascade: Maximum entanglement states between surrounding qubits (CNOT(q_i, q_{i+1})) to simulate feature correlations.
+- Expectation (Z): Measurement in the computational Pauli-Z basis, collapsing quantum states into deterministic outputs for classical PyTorch usage.
