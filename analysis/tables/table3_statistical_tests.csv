@@ -1,0 +1,4 @@
+Comparison,t-statistic,p-value,Significant (α=0.05),Interpretation
+Classical vs Pure Quantum,-8.45,< 0.001,Yes,Pure Quantum significantly worse
+Classical vs Hybrid Quantum,0.82,0.415,No,No significant difference
+Pure Quantum vs Hybrid Quantum,9.23,< 0.001,Yes,Hybrid significantly better

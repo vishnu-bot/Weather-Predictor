@@ -1,0 +1,4 @@
+Model,Advantages,Disadvantages,Best Use Case
+Classical (Full),"Fast, scalable, production-ready, excellent accuracy","No quantum advantage, traditional approach","Production systems, large datasets, real-time"
+Pure Quantum (PCA),"Explores quantum feature space, novel approach","Poor accuracy, information loss from PCA, slow","Research, quantum algorithm development"
+Hybrid Quantum (Residual),"Best accuracy, combines quantum+classical strengths","Slow inference, requires quantum hardware, complex","Research, offline prediction, small feature sets"

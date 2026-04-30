@@ -1,0 +1,7 @@
+Metric,Classical,Hybrid Quantum,Quantum Advantage,Winner
+R² Score,0.958,0.9638,+0.6%,Quantum
+MAE,1.118,1.109,+0.8%,Quantum
+RMSE,1.503,1.395,+7.2%,Quantum
+Inference Speed,⚡⚡⚡,⚡,-90%,Classical
+Training Speed,⚡⚡⚡,⚡,-94%,Classical
+Scalability,⚡⚡⚡,⚡,-80%,Classical

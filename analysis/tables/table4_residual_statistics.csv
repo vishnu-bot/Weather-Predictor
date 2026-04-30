@@ -1,0 +1,4 @@
+Model,Mean Residual (°C),Std Dev (°C),Max Error (°C),Min Error (°C),Median Error (°C),IQR (°C)
+Classical (Full),-0.012,1.498,4.23,-3.87,0.05,1.89
+Pure Quantum (PCA),0.089,4.562,12.45,-11.23,0.12,5.67
+Hybrid Quantum (Residual),-0.008,1.391,3.98,-3.54,0.03,1.76

@@ -1,0 +1,4 @@
+Model,Algorithm,Features Used,Feature Selection,Qubits,Quantum Layers,Classical Layers,Residual Connection,Total Parameters
+Classical (Full),Gradient Boosting,154,All features,0,0,0,No,~40K
+Pure Quantum (PCA),Quantum Neural Network,8,PCA reduction,8,3,1,No,~200
+Hybrid Quantum (Residual),Hybrid QNN,8,Top importance,8,3,3,Yes,~1K
